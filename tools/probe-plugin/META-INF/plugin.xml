@@ -1,0 +1,11 @@
+<!-- DEV ONLY: structure dumps and live checks for a throwaway trial IDE. Not part of the shipped plugin. -->
+<idea-plugin>
+  <id>dev.liquid.probe</id>
+  <name>Liquid Probe (dev only)</name>
+  <vendor>local</vendor>
+  <idea-version since-build="263" until-build="263.*"/>
+  <depends>com.intellij.modules.platform</depends>
+  <applicationListeners>
+    <listener class="dev.liquid.probe.ProbeStartup" topic="com.intellij.ide.AppLifecycleListener"/>
+  </applicationListeners>
+</idea-plugin>

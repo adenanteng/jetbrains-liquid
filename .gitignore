@@ -1,0 +1,17 @@
+# build output
+build/
+dist/
+*.class
+*.jar
+*.zip
+# never commit captures, profiles or trial runtimes
+*.png
+*.jpg
+*.webp
+*.log
+trial/
+profiles/
+.idea/
+.DS_Store
+__pycache__/
+*.py[cod]
