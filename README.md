@@ -76,7 +76,9 @@ Measured on a live 263.7307 frame (component dump plus bytecode of the paint met
 - **Pipeline.** Vulkan (`WLVKGraphicsConfig`). JBR allocates its own dmabufs (`zwp_linux_buffer_params_v1`, `AR24`) instead of a VkSwapchain. For non-opaque windows `WLWindowPeer.updateWindow()` is only `commitToServer()`: there is no full-window software upload as with classic X11/Windows translucency.
 - **Paint time.** With the plugin, the trial frame paints without the per-window back buffer. Scrolling `long.py` 300 × 3 lines with synchronous `paintDirtyRegions`: **3.4–3.9 ms/step with glass** versus 3.9–7.5 ms/step without (fresh IDE, JIT warming). There is no measurable regression on the Swing side. GPU and compositor cost (Hyprglass blur over a large window) is not part of this number.
 - **Scrolling and blitting.** After 40 scroll steps, a capture compared with a forced full repaint differed in **30 of 1.33 M pixels** (likely the caret blink), so there are no trails, stale blits, or build-up of the SrcOver rim lines. The left 70 px were excluded: there Hyprglass blur samples desktop pixels outside the test backdrop, which also shows up as a fake "opaque" left-edge band in the opacity maps. Only editor scrolling was diffed this way; tool-window and tree repaints were checked by eye and with the opacity maps.
-- **Flicker.** None observed in captures. JBR commits the Wayland surface after Swing has painted.
+- **Flicker.**
+  - **Typing:** zero-latency typing (`ImmediatePainter`, registry `editor.zero.latency.rendering`) draws each typed character at once into an opaque `VolatileImage` filled with the editor background, through a raw Graphics outside the glass rules. On a glass editor that flashes a solid block per keystroke until the normal repaint covers it. The plugin sets the system property `editor.zero.latency.rendering=false` for the session. Registry values fall back to system properties when you haven't stored one, so your registry is unchanged (verified: the value reads `false`). If you stored `true` yourself, it wins and the log says so. Typing latency is then regular Swing repaint latency.
+  - **Otherwise:** none observed in captures. JBR commits the Wayland surface after Swing has painted.
 - **Glitches found and fixed:**
   - the opaque back buffer (step 2 above);
   - a tool-window stripe left fully clear on an inactive frame (step 3);
@@ -113,7 +115,7 @@ python3 install.py  # or: python3 install.py --only pycharm,goland
 
 `install.py` copies the plugin to `~/.local/share/JetBrains/<Product><Version>/jetbrains-liquid` for every installed 263 IDE. It records each copy (with SHA-256) in `~/.local/share/jetbrains-liquid/install-state.json`. It refuses to overwrite a plugin directory it did not install, or one that was changed since. Quit each IDE completely (*File › Exit*) and start it again.
 
-Alternatively, use *Settings › Plugins › ⚙ › Install Plugin from Disk…* with `dist/jetbrains-liquid-0.2.0.zip`.
+Alternatively, use *Settings › Plugins › ⚙ › Install Plugin from Disk…* with `dist/jetbrains-liquid-0.2.1.zip`.
 
 **Options** (*Help › Edit Custom VM Options…*):
 
@@ -122,6 +124,10 @@ Alternatively, use *Settings › Plugins › ⚙ › Install Plugin from Disk…
 -Djetbrains.liquid.rim=0.10       # border rim opacity, 0 hides borders
 -Djetbrains.liquid.enabled=false  # keep the plugin installed but inactive
 ```
+
+### "Cannot update plugin. Choose where it was installed from"
+
+IntelliJ 263 asks for an update source for every non-bundled plugin (`PluginUtils.isUpdateable` = `!isBundled()`). A plugin installed from disk has none, so Liquid (like Air in GoLand before Liquid existed) shows this notice in *Settings › Plugins*. It applies only to Liquid itself; updates and installs of other plugins are unaffected, and you can ignore or dismiss it. Liquid doesn't touch `pluginUpdateSources.xml` or the repository list. *Manage Plugin Repositories* lists only *custom* repositories, so it's empty by default; JetBrains Marketplace is built in and not listed there. 2026.3 also has no separate Marketplace tab: *Search all plugins* searches the Marketplace.
 
 ## Rollback
 

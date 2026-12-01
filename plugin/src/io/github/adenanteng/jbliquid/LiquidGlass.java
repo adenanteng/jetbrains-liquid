@@ -73,6 +73,7 @@ final class LiquidGlass {
     }
     palette = Palette.fromTheme();
     disableIslandsGradient();
+    disableZeroLatencyTyping();
     JBSwingUtilities.addGlobalCGTransform(LiquidGlass::transform);
     Toolkit.getDefaultToolkit().addAWTEventListener(LiquidGlass::onEvent, AWTEvent.WINDOW_EVENT_MASK | AWTEvent.CONTAINER_EVENT_MASK);
     for (Window w : Window.getWindows()) glass(w);
@@ -92,6 +93,25 @@ final class LiquidGlass {
     if (System.getProperty(IdeBackgroundUtil.FRAME_PROP) != null) return;
     System.setProperty(IdeBackgroundUtil.FRAME_PROP, ",0");
     IdeBackgroundUtil.resetBackgroundImagePainters();
+  }
+
+  /**
+   * Turns off zero-latency typing for this session. ImmediatePainter draws each typed character at once into an
+   * opaque VolatileImage filled with the editor background, through a raw Graphics outside the glass rules, so
+   * every keystroke would flash a solid block until the regular repaint covers it. Registry values fall back to
+   * system properties when the user has not stored a value, so nothing in the user's registry changes. A value the
+   * user stored themselves wins and is only reported in the log.
+   */
+  private static void disableZeroLatencyTyping() {
+    String key = "editor.zero.latency.rendering";
+    if (System.getProperty(key) == null) System.setProperty(key, "false");
+    boolean on;
+    try {
+      on = com.intellij.openapi.util.registry.Registry.get(key).asBoolean();
+    } catch (RuntimeException e) {
+      return;
+    }
+    if (on) LOG.info("JetBrains Liquid: zero-latency typing stays on (set in the registry); typed characters may flash");
   }
 
   /** Theme or editor scheme changed: recompute colors and re-evaluate every glass frame. */

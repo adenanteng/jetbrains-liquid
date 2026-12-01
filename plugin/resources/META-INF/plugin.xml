@@ -1,7 +1,7 @@
 <idea-plugin require-restart="true">
   <id>io.github.adenanteng.jetbrains-liquid</id>
   <name>JetBrains Liquid</name>
-  <version>0.2.0</version>
+  <version>0.2.1</version>
   <vendor url="https://github.com/adenanteng">adenanteng</vendor>
   <description><![CDATA[
     Background-only transparency for IDE project windows on Linux (JetBrains Runtime Wayland toolkit).

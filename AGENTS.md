@@ -15,6 +15,8 @@ Read [README.md](README.md) before maintaining this plugin, then `plugin/src/**`
 - Rewrite only opaque, solid `Color` paints under plain SrcOver, and only for colors with a fill or line rule in `Palette`. Gradients, images, custom composites and text pass through.
 - Keep the Islands gradient mode off (session property `idea.background.frame=,0`, set only if unset). While it is on, Islands bypasses the transform (raw Graphics in `EditorsSplitters`/island holders) and paints an opaque gradient.
 - WLToolkit only. Stay inactive on other toolkits rather than half-working.
+- Keep zero-latency typing off for the session (system property `editor.zero.latency.rendering=false`, set only if unset): its opaque immediate painting flashes on glass.
+- `tools/trial.sh` must take the VM-options variable from the IDE's own launcher (WebStorm reads `WEBIDE_VM_OPTIONS`) and verify the JVM runs on the trial config. A wrong name silently opens the owner's real profile (happened once with WebStorm on 2026-12-01).
 - Live probes run only in a throwaway trial (`tools/trial.sh`: own config/system/plugins/log dirs and a throwaway project). Never use the owner's IDE configs or projects. The dev probe plugin (`tools/probe-plugin`) never goes into a real profile and dumps no text content.
 - Commit locally and give the owner push commands unless publishing is explicitly authorized. Never commit captures, build output, plugin zips, trial dirs or profiles.
 

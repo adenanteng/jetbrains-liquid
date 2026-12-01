@@ -41,9 +41,27 @@ final class Actions {
       case "repaint" -> { JFrame f = frame(); f.getRootPane().paintImmediately(f.getRootPane().getBounds()); }
       case "light", "dark" -> theme(what.equals("light"));
       case "dump" -> ProbeStartup.dump();
+      case "bgtrace" -> bgtrace();
+      case "zerolatency" -> ProbeStartup.log("editor.zero.latency.rendering=" + com.intellij.openapi.util.registry.Registry.get("editor.zero.latency.rendering").asBoolean()
+          + " (system property " + System.getProperty("editor.zero.latency.rendering") + ")");
+      case "plugins" -> SwingUtilities.invokeLater(() -> com.intellij.openapi.options.ShowSettingsUtil.getInstance().showSettingsDialog(
+          project(), com.intellij.ide.plugins.PluginManagerConfigurable.class, c -> c.navigateToMarketplace(System.getProperty("liquid.probe.search", "rainbow"))));
+      case "closedialogs" -> { for (Window w : Window.getWindows()) if (w instanceof Dialog d && d.isShowing()) d.dispose(); }
+      case "deactivate" -> { JWindow w = new JWindow(); w.setSize(200, 100); w.setVisible(true); w.toFront(); new Timer(1500, e -> { w.dispose(); ((Timer) e.getSource()).stop(); }).start(); }
       case "keys" -> ProbeStartup.keys();
       default -> ProbeStartup.log("unknown action " + what);
     }
+  }
+
+  /** Logs who changes an IDE frame's background (class/method names only). */
+  static void bgtrace() {
+    JFrame f = frame();
+    f.addPropertyChangeListener("background", ev -> {
+      StringBuilder sb = new StringBuilder("frame background " + ev.getOldValue() + " -> " + ev.getNewValue() + "\n");
+      for (StackTraceElement el : new Throwable().getStackTrace()) if (!el.getClassName().startsWith("java.") && !el.getClassName().startsWith("javax.")) sb.append("    at ").append(el).append('\n');
+      ProbeStartup.log(sb.toString());
+    });
+    ProbeStartup.log("bgtrace installed");
   }
 
   static Editor editor() { var fe = FileEditorManager.getInstance(project()).getSelectedEditor(); return fe instanceof TextEditor te ? te.getEditor() : null; }
