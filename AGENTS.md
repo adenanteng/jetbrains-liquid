@@ -4,7 +4,7 @@ Read [README.md](README.md) before maintaining this plugin, then `plugin/src/**`
 
 ## Non-negotiable behavior
 
-- Background-only transparency: one uniform base (theme `Panel.background` at 50%) under the whole project frame. Solid text, icons, selections, caret row, banners, balloons, popups, menus and dialogs. Blur belongs to Hyprglass.
+- Background-only transparency: one uniform base (theme `Panel.background` at 50%) under the whole project frame, no project-color gradient. Banners and the active line are translucent in their own color, and borders are a soft rim. Solid text, icons, selections, highlights, balloons, popups, menus and dialogs. Blur belongs to Hyprglass.
 - Never modify the installed IDEs (`~/.local/share/JetBrains/Toolbox/apps/**`) or patch platform jars. Ship a plugin; install only into the per-user plugin dir via `install.py`, which records SHA-256 hashes so `rollback.py` removes exactly that.
 - Keep all four mechanisms in step; each one alone leaves solid or broken areas:
   1. the frame non-opaque, plus the re-assert listener;
@@ -12,7 +12,8 @@ Read [README.md](README.md) before maintaining this plugin, then `plugin/src/**`
   3. the `GlassBase` Src tint layer;
   4. the CG transform (`GlassGraphics`) and the sweep.
 - Scope: only content of `IdeFrame` root panes below `POPUP_LAYER`. Never change theme keys globally: popups and dialogs share them.
-- Rewrite only opaque, solid `Color` fills under plain SrcOver. Gradients, images, strokes, custom composites and text pass through.
+- Rewrite only opaque, solid `Color` paints under plain SrcOver, and only for colors with a fill or line rule in `Palette`. Gradients, images, custom composites and text pass through.
+- Keep the Islands gradient mode off (session property `idea.background.frame=,0`, set only if unset). While it is on, Islands bypasses the transform (raw Graphics in `EditorsSplitters`/island holders) and paints an opaque gradient.
 - WLToolkit only. Stay inactive on other toolkits rather than half-working.
 - Live probes run only in a throwaway trial (`tools/trial.sh`: own config/system/plugins/log dirs and a throwaway project). Never use the owner's IDE configs or projects. The dev probe plugin (`tools/probe-plugin`) never goes into a real profile and dumps no text content.
 - Commit locally and give the owner push commands unless publishing is explicitly authorized. Never commit captures, build output, plugin zips, trial dirs or profiles.

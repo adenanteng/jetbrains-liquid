@@ -3,8 +3,11 @@ package io.github.adenanteng.jbliquid;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.editor.ex.EditorGutterComponentEx;
 import com.intellij.openapi.editor.impl.EditorComponentImpl;
-import com.intellij.openapi.editor.impl.EditorImpl;
+import com.intellij.openapi.fileEditor.impl.EditorsSplitters;
+import com.intellij.ui.BorderPainter;
 import com.intellij.openapi.wm.IdeFrame;
+import com.intellij.openapi.wm.impl.IdeBackgroundUtil;
+import com.intellij.openapi.wm.impl.IdeGlassPaneImpl;
 import com.intellij.util.ui.JBSwingUtilities;
 import java.awt.AWTEvent;
 import java.awt.Color;
@@ -20,7 +23,6 @@ import java.awt.event.WindowEvent;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-import java.util.Set;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLayeredPane;
@@ -70,10 +72,26 @@ final class LiquidGlass {
       return;
     }
     palette = Palette.fromTheme();
+    disableIslandsGradient();
     JBSwingUtilities.addGlobalCGTransform(LiquidGlass::transform);
     Toolkit.getDefaultToolkit().addAWTEventListener(LiquidGlass::onEvent, AWTEvent.WINDOW_EVENT_MASK | AWTEvent.CONTAINER_EVENT_MASK);
     for (Window w : Window.getWindows()) glass(w);
-    LOG.info("JetBrains Liquid installed (" + toolkit + ", tint " + Integer.toHexString(palette.tint().getRGB()) + ")");
+    LOG.info("JetBrains Liquid installed (" + toolkit + ", tint " + Integer.toHexString(palette.tint().getRGB())
+        + ", caret row " + (palette.caretRow() == null ? "none" : Integer.toHexString(palette.caretRow().getRGB())) + ")");
+  }
+
+  /**
+   * Turns off the Islands project-color gradient mode for this IDE session. While it is on, Islands hands some
+   * components (EditorsSplitters, island holders) the raw Graphics, bypassing the glass transform, and paints an
+   * opaque gradient. Islands disables the mode whenever a frame background image is configured, and that check
+   * also reads the system property {@code idea.background.frame}. An empty image path (",0") counts as "set" but
+   * loads and paints nothing. Only the in-memory property is set: no user setting changes, and nothing persists
+   * once the plugin is removed. A background image the user configured is left alone.
+   */
+  private static void disableIslandsGradient() {
+    if (System.getProperty(IdeBackgroundUtil.FRAME_PROP) != null) return;
+    System.setProperty(IdeBackgroundUtil.FRAME_PROP, ",0");
+    IdeBackgroundUtil.resetBackgroundImagePainters();
   }
 
   /** Theme or editor scheme changed: recompute colors and re-evaluate every glass frame. */
@@ -84,6 +102,7 @@ final class LiquidGlass {
       JRootPane root = glassRoot(w);
       if (root != null) {
         root.setBackground(palette.tint());
+        clearBackgroundPainters(root);
         sweep(root);
         w.repaint();
       }
@@ -105,7 +124,11 @@ final class LiquidGlass {
   }
 
   private static void glass(Window w) {
-    if (!(w instanceof IdeFrame) || !(w instanceof JFrame frame) || glassRoot(w) != null) return;
+    if (!(w instanceof IdeFrame) || !(w instanceof JFrame frame)) return;
+    if (glassRoot(w) != null) {
+      clearBackgroundPainters(frame.getRootPane());
+      return;
+    }
     if (!translucencyCapable(frame)) {
       LOG.info("JetBrains Liquid: frame is not translucency capable, left opaque");
       return;
@@ -146,6 +169,27 @@ final class LiquidGlass {
     root.setBackground(palette.tint());
     root.setDoubleBuffered(false);
     GlassBase.install(root.getLayeredPane(), () -> palette.tint());
+    clearBackgroundPainters(root);
+  }
+
+  /**
+   * Removes the frame's background painters: the Islands project-color gradient (IslandsGradientPainter, a
+   * fallback painter) and the Background Image painter. They run after every solid background fill and would
+   * paint an opaque gradient/image over the glass. PainterHelper is package-private, hence reflection.
+   * Painting itself is also marked NO_BACKGROUND in {@link #transform}.
+   */
+  private static void clearBackgroundPainters(JRootPane root) {
+    if (!(root.getGlassPane() instanceof IdeGlassPaneImpl glassPane)) return;
+    for (String name : new String[] {IdeBackgroundUtil.EDITOR_PROP, IdeBackgroundUtil.FRAME_PROP}) {
+      try {
+        Object helper = IdeGlassPaneImpl.class.getMethod("getNamedPainters", String.class).invoke(glassPane, name);
+        java.lang.reflect.Method clear = helper.getClass().getDeclaredMethod("clear");
+        clear.setAccessible(true);
+        clear.invoke(helper);
+      } catch (ReflectiveOperationException | RuntimeException e) {
+        LOG.warn("JetBrains Liquid: could not clear background painters (" + name + ")", e);
+      }
+    }
   }
 
   private static boolean translucencyCapable(Window w) {
@@ -194,32 +238,35 @@ final class LiquidGlass {
     return null;
   }
 
-  private static java.awt.Graphics2D transform(JComponent c, java.awt.Graphics2D g) {
+  static java.awt.Graphics2D transform(JComponent c, java.awt.Graphics2D g) {
     Palette p = palette;
-    if (p == null || g instanceof GlassGraphics || insideGlass(c) == null) return g;
+    if (p == null) return g;
+    boolean editorPart = c instanceof EditorComponentImpl || c instanceof EditorGutterComponentEx;
+    if (g instanceof GlassGraphics glass) {
+      // An editor nested in an already-wrapped parent (TextEditorComponent) needs its own, narrower rules.
+      return editorPart ? new GlassGraphics(glass.getDelegate(), scopeFor(c, p)) : g;
+    }
+    if (insideGlass(c) == null) return g;
+    // Skip any background painter still reachable through IdeBackgroundUtil's own wrapper.
+    g.setRenderingHint(IdeBackgroundUtil.NO_BACKGROUND_HINT, Boolean.TRUE);
     return new GlassGraphics(g, scopeFor(c, p));
   }
 
-  /** Editors only clear their own background, so caret-row, selection and highlight bands stay solid. */
+  /** Editors rewrite only their background (tint) and caret row (translucent); see {@link Palette#editorScope}. */
   private static Palette.Scope scopeFor(JComponent c, Palette p) {
-    if (c instanceof EditorComponentImpl ec) return editorScope(ec.getEditor(), p);
-    if (c instanceof EditorGutterComponentEx gutter) {
-      Set<Integer> rgbs = new java.util.HashSet<>(2);
-      for (Color bg : new Color[] {gutter.getBackground(), p.editorBackground()}) if (bg != null) rgbs.add(bg.getRGB() | 0xff000000);
-      return new Palette.Scope(Set.copyOf(rgbs), p.tint());
-    }
+    if (c instanceof EditorComponentImpl ec) return p.editorScope(ec.getEditor().getBackgroundColor());
+    if (c instanceof EditorGutterComponentEx gutter) return p.editorScope(gutter.getBackground());
     return p.general();
-  }
-
-  private static Palette.Scope editorScope(EditorImpl editor, Palette p) {
-    Color bg = editor.getBackgroundColor();
-    return new Palette.Scope(bg == null ? Set.of() : Set.of(bg.getRGB() | 0xff000000), p.tint());
   }
 
   /** Clears opaque structural fills of components that do not route painting through the transform. */
   private static void sweep(Component c) {
     Palette p = palette;
     if (p == null) return;
+    if (c instanceof EditorsSplitters splitters) {
+      BorderPainter painter = splitters.getBorderPainter$intellij_platform_ide_impl();
+      if (!(painter instanceof GlassBorderPainter)) splitters.setBorderPainter$intellij_platform_ide_impl(new GlassBorderPainter(painter));
+    }
     if (c instanceof JComponent jc && !(c instanceof JTextComponent) && !(c instanceof EditorComponentImpl) && !(c instanceof GlassBase)) {
       if (jc.isOpaque() && p.isStructural(jc.getBackground())) {
         jc.setOpaque(false);
