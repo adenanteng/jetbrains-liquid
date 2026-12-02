@@ -18,6 +18,18 @@ JetBrains IDEs are Java Swing on the JetBrains Runtime (JBR), not Electron. The 
 
 This is an independent visual customization, not a JetBrains release.
 
+## See it in action
+
+<p align="center">
+  <img src="assets/jetbrains.webp" alt="PyCharm with JetBrains Liquid: the editor, project tree and toolbars are translucent while code stays crisp" width="100%">
+</p>
+
+<p align="center">
+  <img src="assets/jetbrains-demo.webp" alt="Moving the PyCharm window over a live video wallpaper; the wallpaper shows through every IDE surface" width="100%">
+</p>
+
+<p align="center"><sub>PyCharm 2026.3 (platform 263.7307), default dark theme, native Wayland, Hyprland 0.57 with <a href="https://github.com/adenanteng/hyprglass-liquid">hyprglass-liquid</a> over a live video wallpaper. <a href="assets/jetbrains-demo.mp4">Full-quality MP4</a>. Recorded with a throwaway IDE profile.</sub></p>
+
 ## Verdict: feasible on Wayland (WLToolkit), not on XWayland
 
 | Question | Answer | Evidence |

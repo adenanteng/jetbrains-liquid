@@ -15,3 +15,6 @@ profiles/
 .DS_Store
 __pycache__/
 *.py[cod]
+
+# curated showcase media for the README (captures elsewhere stay out of Git)
+!assets/*.webp
